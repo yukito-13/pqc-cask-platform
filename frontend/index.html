@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PQC-RI & CASK Architecture Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #070b14; color: #e2e8f0; font-family: system-ui, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.14); }
+    .nav-active { background: rgba(6, 182, 212, 0.16); border-color: rgba(6, 182, 212, 0.5); color: #22d3ee; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 glass border-b border-slate-800 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center font-mono font-bold text-cyan-300">PQ</div>
+      <div>
+        <div class="font-bold text-sm tracking-wide text-white">PQC-RI | CASK Architecture Platform</div>
+        <div class="text-[11px] text-slate-400 font-mono">Modular PQC Readiness & Hybrid Key Synthesis System</div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <select id="testbed-select" onchange="switchTestbed(this.value)" class="bg-slate-900 border border-slate-700 text-xs rounded-lg px-3 py-2 text-slate-200">
+        <option value="fintech">Testbed #1: FinTech & Banking Core</option>
+        <option value="egov">Testbed #2: E-Gov & National PKI (O'zDSt)</option>
+        <option value="smartcity">Testbed #3: Smart City / Industrial IoT</option>
+      </select>
+      <button onclick="runStepMigration()" class="px-3.5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs">Migrate Next Node</button>
+      <button onclick="migrateAll()" class="px-3.5 py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold text-xs">Migrate All</button>
+      <button onclick="resetTestbed()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs">Reset</button>
+      <span id="api-badge" class="px-2.5 py-1.5 rounded text-[11px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">API: checking...</span>
+    </div>
+  </header>
+
+  <nav class="bg-slate-900/60 border-b border-slate-800 px-6 py-2 flex flex-wrap gap-2">
+    <button onclick="showPage('assess')" id="tab-assess" class="nav-btn nav-active px-4 py-2 rounded-lg border border-transparent text-xs font-medium">01 • Infrastructure Assessment (PQC-RI & CBOM)</button>
+    <button onclick="showPage('cask')" id="tab-cask" class="nav-btn px-4 py-2 rounded-lg border border-transparent text-xs font-medium text-slate-400">02 — PQC Catalog & CASK Pipeline</button>
+    <button onclick="showPage('compare')" id="tab-compare" class="nav-btn px-4 py-2 rounded-lg border border-transparent text-xs font-medium text-slate-400">03 — Before vs After (Encryption & Overhead)</button>
+    <button onclick="showPage('changelog')" id="tab-changelog" class="nav-btn px-4 py-2 rounded-lg border border-transparent text-xs font-medium text-slate-400">04 • Architectural Diff & Changelog</button>
+  </nav>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="glass rounded-xl p-4">
+        <div class="text-xs text-slate-400">PQC-RI Readiness Index</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="kpi-ri" class="text-2xl font-bold font-mono text-cyan-400">0%</span>
+          <span id="kpi-ri-delta" class="text-xs font-mono text-emerald-400"></span>
+        </div>
+        <div class="mt-2 w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+          <div id="kpi-ri-bar" class="bg-cyan-400 h-full" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="glass rounded-xl p-4">
+        <div class="text-xs text-slate-400">HNDL Vulnerable Nodes</div>
+        <div id="kpi-hndl" class="mt-1 text-2xl font-bold font-mono text-rose-400">0 / 0</div>
+        <div class="mt-1 text-[11px] text-slate-400">X_i + Y_i &gt; Z and C_i &lt; 1</div>
+      </div>
+      <div class="glass rounded-xl p-4">
+        <div class="text-xs text-slate-400">Average Crypto-Agility</div>
+        <div id="kpi-agility" class="mt-1 text-2xl font-bold font-mono text-indigo-400">0%</div>
+        <div class="mt-1 text-[11px] text-slate-400">OID Provider Swapping Readiness</div>
+      </div>
+      <div class="glass rounded-xl p-4">
+        <div class="text-xs text-slate-400">Quantum Horizon (Z)</div>
+        <div class="mt-1 flex items-center gap-3">
+          <input id="horizon-slider" type="range" min="5" max="20" value="10" oninput="updateHorizon(this.value)" class="w-full accent-cyan-400" />
+          <span id="horizon-val" class="text-lg font-bold font-mono text-amber-300">10y</span>
+        </div>
+        <div class="mt-1 text-[11px] text-slate-400">Modified Mosca Theorem Parameter</div>
+      </div>
+    </div>
+
+    <section id="page-assess" class="page-section space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 glass rounded-xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-semibold text-sm uppercase tracking-wider text-cyan-300">CBOM Registry & Node Assessment</h2>
+            <span class="text-xs font-mono text-slate-400">R_i = (0.6·�_i + 0.4·A_i) ´ T_i</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-slate-400 border-b border-slate-800 font-mono">
+                <tr><th class="py-2 px-2">Node</th><th class="py-2 px-2">Algorithm</th><th class="py-2 px-2">K_i</th><th class="py-2 px-2">X_i</th><th class="py-2 px-2">R_i</th><th class="py-2 px-2">Status</th><th class="py-2 px-2">Action</th></tr>
+              </thead>
+              <tbody id="cbom-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="glass rounded-xl p-5 space-y-4">
+          <h2 class="font-semibold text-sm uppercase tracking-wider text-amber-300">Migration Priority Queue</h2>
+          <p class="text-xs text-slate-400">Priority = K_i ´ (1 - R_i)</p>
+          <div id="priority-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-cask" class="page-section hidden space-y-6">
+      <div class="glass rounded-xl p-5">
+        <h2 class="font-semibold text-sm uppercase tracking-wider text-cyan-300 mb-3">Real-World PQC & Classical Standards (NIST FIPS, O'zDSt)</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr><th class="py-2 px-3">Algorithm</th><th class="py-2 px-3">Standard</th><th class="py-2 px-3">Public Key</th><th class="py-2 px-3">CT / Signature</th><th class="py-2 px-3">Classical Bits</th><th class="py-2 px-3">Quantum Bits</th></tr>
+            </thead>
+            <tbody id="catalog-tbody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="glass rounded-xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-semibold text-sm uppercase tracking-wider text-emerald-300">CASK 5-Stage Pipeline (Context-Aware Synthetic Key)</h2>
+            <p class="text-xs text-slate-400">Context Integrity Gate + Injective Encoding + Session State Continuity</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="executeCaskHandshake(null, false)" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs">1. Normal Handshake (t=0)</button>
+            <button onclick="executeCaskHandshake(null, true)" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold text-xs">2. Re-keying (t -&gt; t+1)</button>
+            <button onclick="executeCaskHandshake('DOWNGRADE', false)" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs">Attack: Downgrade</button>
+            <button onclick="executeCaskHandshake('REPLAY', true)" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs">Attack: Replay State</button>
+            <button onclick="executeCaskHandshake('MITM_CONTEXT', false)" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs">Attack: MITM Context</button>
+          </div>
+        </div>
+        <div id="cask-result-box" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono"></div>
+      </div>
+    </section>
+
+    <section id="page-compare" class="page-section hidden space-y-6">
+      <div class="glass rounded-xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-semibold text-sm uppercase tracking-wider text-cyan-300">Encryption Comparison: Before vs After Migration</h2>
+          <button onclick="runEncryptionCompare()" class="px-3.5 py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-semibold text-xs">Encrypt Testbed Payload</button>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Testbed Payload:</label>
+          <input id="payload-input" type="text" value="TXN-2026-9941 | SWIFT/UZCARD: 48 500 000 UZS | CLIENT_ID: 882190" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-950/90 border border-rose-500/30 rounded-xl p-4 space-y-2">
+            <div class="flex justify-between items-center"><span class="text-xs font-bold text-rose-400">BEFORE (Classical RSA-2048)</span><span class="text-[11px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">0-bit Quantum</span></div>
+            <div id="before-dump" class="text-[11px] font-mono text-slate-300 whitespace-pre-wrap break-all"></div>
+          </div>
+          <div class="bg-slate-950/90 border border-emerald-500/30 rounded-xl p-4 space-y-2">
+            <div class="flex justify-between items-center"><span class="text-xs font-bold text-emerald-400">AFTER (CASK Hybrid O'zDSt + ML-KEM-768)</span><span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">128-bit Quantum</span></div>
+            <div id="after-dump" class="text-[11px] font-mono text-slate-300 whitespace-pre-wrap break-all"></div>
+          </div>
+        </div>
+      </div>
+      <div class="glass rounded-xl p-5 space-y-4">
+        <h2 class="font-semibold text-sm uppercase tracking-wider text-indigo-300">Key & Ciphertext Size Comparison (Bytes)</h2>
+        <div id="overhead-bars" class="space-y-3 text-xs font-mono"></div>
+      </div>
+    </section>
+
+    <section id="page-changelog" class="page-section hidden space-y-6">
+      <div class="glass rounded-xl p-5 space-y-4">
+        <h2 class="font-semibold text-sm uppercase tracking-wider text-cyan-300">Architectural Diff & Migration Changelog</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr><th class="py-2 px-3">Node</th><th class="py-2 px-3">Before</th><th class="py-2 px-3">After</th><th class="py-2 px-3">R_i Delta</th><th class="py-2 px-3">Handshake Overhead</th></tr>
+            </thead>
+            <tbody id="diff-tbody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
+        <div class="glass rounded-xl p-4 space-y-2">
+          <div class="text-rose-400 font-bold">--- config/tls_legacy.conf (BEFORE)</div>
+          <pre class="bg-slate-950 p-3 rounded-lg text-slate-400 overflow-x-auto">ssl_protocols TLSv1.2;
+ssl_ciphers ECDHE-RSA-AES128-GCM-SHA256;
+ssl_ecdh_curve prime256v1;
+key_derivation standard_hkdf_no_policy;
+session_state_binding disabled;</pre>
+        </div>
+        <div class="glass rounded-xl p-4 space-y-2">
+          <div class="text-emerald-400 font-bold">+++ config/tls_cask_pqc.conf (AFTER)</div>
+          <pre class="bg-slate-950 p-3 rounded-lg text-emerald-300 overflow-x-auto">ssl_protocols TLSv1.3;
+ssl_groups X25519MLKEM768:OZDST1092_MLKEM768;
+key_derivation CASK_CONTEXT_AWARE_KDF;
+cask_policy_oid 1.3.6.1.4.1.41281.1;
+session_state_continuity sha256_hash_chain;</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
